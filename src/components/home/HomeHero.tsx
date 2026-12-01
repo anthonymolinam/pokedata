@@ -1,6 +1,7 @@
 import HeroSearch from "@/components/home/HeroSearch";
 import DailyPokemon from "@/components/home/DailyPokemon";
 import { getDailyPokemon } from "@/lib/daily-server";
+import { utcDateKey } from "@/lib/daily";
 import { getDictionary } from "@/constants/translations";
 import { Locale } from "@/proxy";
 
@@ -10,6 +11,7 @@ import { Locale } from "@/proxy";
 // para que a 1440×900 se vea entera la primera fila de tarjetas.
 export default function HomeHero({ locale }: { locale: Locale }) {
   const { hero } = getDictionary(locale);
+  const now = new Date();
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-5 lg:items-end">
@@ -21,7 +23,7 @@ export default function HomeHero({ locale }: { locale: Locale }) {
         </div>
       </div>
 
-      <DailyPokemon locale={locale} today={getDailyPokemon()} />
+      <DailyPokemon locale={locale} today={getDailyPokemon(now)} dateKey={utcDateKey(now)} />
     </div>
   );
 }

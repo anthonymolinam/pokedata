@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "../globals.css";
@@ -9,6 +10,14 @@ import { getDictionary } from "@/constants/translations";
 import { Locale } from "@/proxy";
 import { THEME_COLORS, themeScript } from "@/lib/theme";
 import { SITE_NAME, SITE_URL, TITLE_TEMPLATE } from "@/lib/metadata";
+import { SearchParamsSync } from "@/lib/url-search-params";
+
+// Los dos idiomas se prerenderizan; cualquier otro primer segmento ya lo
+// redirige el proxy a /es o /en. Sin dynamicParams = false: se heredaría y las
+// fichas, que se generan bajo demanda, darían 404
+export function generateStaticParams() {
+  return [{ locale: "es" }, { locale: "en" }];
+}
 
 // Única familia (DESIGN.md §3): display 900, controles 800, texto 600.
 // Va en el proyecto (src/app/fonts, OFL) y no desde Google Fonts, que falla
@@ -122,6 +131,10 @@ export default async function RootLayout({ children, params }: LayoutProps) {
         />
       </head>
       <body className="min-h-svh antialiased flex flex-col">
+        {/* La query de la URL para las páginas estáticas (url-search-params.ts) */}
+        <Suspense fallback={null}>
+          <SearchParamsSync />
+        </Suspense>
         <MotionProvider>
           <SiteHeader
             locale={locale}

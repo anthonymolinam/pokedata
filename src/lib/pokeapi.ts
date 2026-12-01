@@ -8,7 +8,9 @@ import {
 } from "@/constants/pokemonAliases";
 
 const BASE_URL = "https://pokeapi.co/api/v2";
-const DEFAULT_REVALIDATE = 86400; // 24 hours
+// PokéAPI casi no cambia: una semana. Es también lo que dura en caché una
+// ficha estática (la página toma el revalidate más bajo de sus fetch)
+const DEFAULT_REVALIDATE = 604800; // 7 días
 
 // --- PokéAPI Response Interfaces ---
 interface ApiNamedResource {

@@ -89,6 +89,8 @@ export default function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
+// Solo páginas: ni la API, ni los recursos de Next, ni los archivos (todo lo
+// que lleva un punto: favicon, robots.txt, sitemap.xml, iconos, fuentes)
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api/|_next/static/|_next/image|.*\\..*).*)"],
 };

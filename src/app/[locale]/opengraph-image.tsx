@@ -14,6 +14,12 @@ export const alt = "PokéData";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+// Una por idioma, generada al compilar: no se dibuja en cada petición (y los
+// ttf se leen del disco solo en la compilación)
+export function generateStaticParams() {
+  return [{ locale: "es" }, { locale: "en" }];
+}
+
 // Colores fijos de globals.css (§2.1): el suelo claro, la tinta, el acento de
 // la P y la lente del logo y los campos de tipo, iguales en los dos temas
 const GROUND = "#f3f4f8";

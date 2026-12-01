@@ -2,7 +2,8 @@
 
 import { useEffect, type MouseEvent } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useUrlSearchParams } from "@/lib/url-search-params";
 import { Locale } from "@/proxy";
 import { ROUTE_MAP, REVERSE_ROUTE_MAP } from "@/constants/routes";
 import {
@@ -51,7 +52,7 @@ export default function LanguageSwitcher({
   label: string;
 }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const searchParams = useUrlSearchParams();
   const router = useRouter();
 
   // Al llegar desde el otro idioma, recupera el desplazamiento de esa página

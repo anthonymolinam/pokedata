@@ -17,26 +17,29 @@ import { Locale } from "@/proxy";
 
 interface PageProps {
   params: Promise<{ locale: string; name: string }>;
-  searchParams: Promise<{ variant?: string }>;
 }
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: PageProps): Promise<Metadata> {
+// Fichas estáticas bajo demanda (ISR): ninguna se genera al compilar; la
+// primera visita la renderiza y se guarda una semana. La forma elegida
+// (?variant=) la aplica el navegador, así que no hace la página dinámica
+export const revalidate = 604800;
+export function generateStaticParams() {
+  return [];
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale: rawLocale, name } = await params;
   const locale: Locale = rawLocale === "en" ? "en" : "es";
-  const { variant } = await searchParams;
-  const activePokemonName = resolveCanonicalPokemonName(variant || name);
+  const activePokemonName = resolveCanonicalPokemonName(name);
   const isEs = locale === "es";
 
   // La ficha es la de la especie de la ruta, en el slug de cada idioma
-  // (colmilargo / great-tusk); la forma elegida va en ?variant=
+  // (colmilargo / great-tusk). La canónica nunca lleva ?variant=: una forma
+  // es una vista de la misma ficha
   const speciesSlug = resolveCanonicalPokemonName(name);
-  const variantQuery = variant ? `?variant=${encodeURIComponent(variant.toLowerCase())}` : "";
   const paths = {
-    es: `/es/pokemon/${encodeURIComponent(CANONICAL_TO_SPANISH[speciesSlug] || speciesSlug)}${variantQuery}`,
-    en: `/en/pokemon/${encodeURIComponent(speciesSlug)}${variantQuery}`,
+    es: `/es/pokemon/${encodeURIComponent(CANONICAL_TO_SPANISH[speciesSlug] || speciesSlug)}`,
+    en: `/en/pokemon/${encodeURIComponent(speciesSlug)}`,
   };
 
   try {
@@ -126,15 +129,11 @@ export async function generateMetadata({
   }
 }
 
-export default async function PokemonPage({ params, searchParams }: PageProps) {
+export default async function PokemonPage({ params }: PageProps) {
   const { locale, name } = await params;
-  const { variant } = await searchParams;
 
   // Resuelve alias como "colmilargo" -> "great-tusk"
   const canonicalName = resolveCanonicalPokemonName(name);
-  const canonicalVariant = variant
-    ? resolveCanonicalPokemonName(variant)
-    : undefined;
 
   const BASE_URL = "https://pokeapi.co/api/v2";
 
@@ -152,7 +151,7 @@ export default async function PokemonPage({ params, searchParams }: PageProps) {
     // Con la misma caché que getPokemonDetail, que pide esta misma URL
     const rawRes = await fetch(
       `${BASE_URL}/pokemon/${encodeURIComponent(canonicalName.toLowerCase())}`,
-      { next: { revalidate: 86400 } },
+      { next: { revalidate: 604800 } },
     );
     if (rawRes.ok) {
       const rawData = await rawRes.json();
@@ -198,7 +197,6 @@ export default async function PokemonPage({ params, searchParams }: PageProps) {
     <PokemonDetailView
       pokemon={pokemon}
       evolutionChain={evolutionChain}
-      initialVariantName={canonicalVariant || variant}
       prevPokemon={adjacent.prev}
       nextPokemon={adjacent.next}
       locale={locale}
