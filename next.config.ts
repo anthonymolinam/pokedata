@@ -1,15 +1,15 @@
 import type { NextConfig } from "next";
 import { ROUTE_MAP } from "./src/constants/routes";
 
-// Dominio Ãºnico de producciÃ³n (el mismo de SITE_URL en src/lib/metadata.ts)
+// Dominio único de producción (el mismo de SITE_URL en src/lib/metadata.ts)
 const CANONICAL = "https://pokedata.app";
 
 // Rutas sin idioma: todo menos /es, /en, la API, los recursos de Next y los
 // archivos (lo que lleva un punto: favicon, robots.txt, sitemap.xml...)
 const NO_LOCALE = "/:path((?!(?:es|en|api|_next)(?:/|$)|__)[^.]*)";
 
-// Dominios que no son el canÃ³nico: www y *.vercel.app solo en producciÃ³n de
-// Vercel (las vistas previas se quedan donde estÃ¡n). *.workers.dev y localhost
+// Dominios que no son el canónico: www y *.vercel.app solo en producción de
+// Vercel (las vistas previas se quedan donde están). *.workers.dev y localhost
 // no redirigen, para poder probar el despliegue antes de conectar el dominio
 const WRONG_HOSTS = [
   "www\\.pokedata\\.app",
@@ -33,13 +33,13 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Antes lo hacÃ­a src/proxy.ts en cada peticiÃ³n; como reglas fijas no se
-  // ejecuta cÃ³digo (y en Cloudflare no hace falta el proxy de Node, experimental
+  // Antes lo hacía src/proxy.ts en cada petición; como reglas fijas no se
+  // ejecuta código (y en Cloudflare no hace falta el proxy de Node, experimental
   // en OpenNext). Todas con 301 y conservando la query
   async redirects() {
     return [
       // 1. Un solo dominio, con la misma ruta y query; sin idioma en la ruta se
-      // resuelve aquÃ­ mismo para no encadenar dos saltos
+      // resuelve aquí mismo para no encadenar dos saltos
       ...WRONG_HOSTS.flatMap((host) => [
         { source: "/", has: [{ type: "host" as const, value: host }], destination: `${CANONICAL}/es`, statusCode: 301 as const },
         { source: NO_LOCALE, has: [{ type: "host" as const, value: host }], destination: `${CANONICAL}/es/:path`, statusCode: 301 as const },
