@@ -1,4 +1,5 @@
-import Link from "next/link";
+"use client";
+
 import { POKEMON_TYPES, TYPE_CHART, type PokemonType } from "@/constants/typeChart";
 import { getDictionary } from "@/constants/translations";
 import { Locale } from "@/lib/locale";
@@ -14,6 +15,9 @@ interface TypeChartProps {
   locale: Locale;
   basePath: string;
   selected: TypeSelection | null;
+  // Elegir una cabecera: la tabla la resuelve el cliente sin pedir nada al
+  // servidor; el href sigue ahí para abrir en otra pestaña y sin JavaScript
+  onSelect?: (selection: TypeSelection | null) => void;
 }
 
 const press = "active:scale-[0.96] motion-safe:transition-transform duration-150";
@@ -108,7 +112,14 @@ const MULTIPLIER: Record<number, string> = { 2: "×2", 1: "×1", 0.5: "×½", 0:
 // enfrentamiento («Fuego → Planta: ×2», en globals.css). Cabe entera en
 // 1440×900; en móvil se desplaza en horizontal con la columna de atacantes
 // fija. La selección vive en la URL (?atk= o ?def=), así que se puede compartir.
-export default function TypeChart({ locale, basePath, selected }: TypeChartProps) {
+export default function TypeChart({ locale, basePath, selected, onSelect }: TypeChartProps) {
+  // Clic normal: se queda en la página (sin petición ?_rsc=); con Ctrl, ⌘, Mayús
+  // o clic central, el navegador abre el enlace
+  const pick = (selection: TypeSelection | null) => (e: React.MouseEvent) => {
+    if (!onSelect || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onSelect(selection);
+  };
   const { typeChart: t, typeNames } = getDictionary(locale);
 
   const isSelected = (axis: TypeSelection["axis"], type: PokemonType) =>
@@ -160,9 +171,9 @@ export default function TypeChart({ locale, basePath, selected }: TypeChartProps
                 <th key={def} scope="col" data-col={def} className="p-0 font-extrabold">
                   {/* Abreviatura de tres letras en horizontal; el nombre
                       completo va en title y para lectores de pantalla */}
-                  <Link
+                  <a
                     href={hrefFor(basePath, toggle(selected, "def", def))}
-                    scroll={false}
+                    onClick={pick(toggle(selected, "def", def))}
                     data-type={def}
                     title={typeNames[def]}
                     aria-current={isSelected("def", def) ? "true" : undefined}
@@ -171,7 +182,7 @@ export default function TypeChart({ locale, basePath, selected }: TypeChartProps
                   >
                     <span aria-hidden="true">{typeNames[def].slice(0, 3)}</span>
                     <span className="sr-only">{typeNames[def]}</span>
-                  </Link>
+                  </a>
                 </th>
               ))}
               <td aria-hidden="true" className="w-5 md:w-6" />
@@ -184,16 +195,16 @@ export default function TypeChart({ locale, basePath, selected }: TypeChartProps
                   scope="row"
                   className="sticky left-0 z-10 bg-surface pl-5 md:pl-6 pr-2 text-left font-extrabold"
                 >
-                  <Link
+                  <a
                     href={hrefFor(basePath, toggle(selected, "atk", atk))}
-                    scroll={false}
+                    onClick={pick(toggle(selected, "atk", atk))}
                     data-type={atk}
                     aria-current={isSelected("atk", atk) ? "true" : undefined}
                     {...headDim("atk", atk)}
                     className={`${HEAD} w-26 ${isSelected("atk", atk) ? HEAD_SELECTED : ""}`}
                   >
                     {typeNames[atk]}
-                  </Link>
+                  </a>
                 </th>
                 {POKEMON_TYPES.map((def, index) => (
                   <Cell
