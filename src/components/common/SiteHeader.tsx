@@ -11,7 +11,7 @@ import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import ThemeSwitcher from "@/components/common/ThemeSwitcher";
 import { getLocalizedPath } from "@/constants/routes";
 import { isHeroSearchVisible, useHeroSearchVisible } from "@/lib/hero-search-visibility";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Sombra de la cabecera desplazada y de las capas flotantes (DESIGN.md §4.0)
 const SCROLLED_SHADOW = "shadow-(--shadow-header)";

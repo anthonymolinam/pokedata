@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getDictionary } from "@/constants/translations";
 import { getLocalizedPath } from "@/constants/routes";
 import TeamBuilder from "@/components/team/TeamBuilder";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { pageMetadata } from "@/lib/metadata";
 
 interface TeamPageProps {

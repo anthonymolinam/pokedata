@@ -8,7 +8,7 @@ import { artworkUrl } from "@/lib/artwork";
 import type { PokemonSummary } from "@/lib/pokeapi";
 import { STAT_KEYS, type TeamForm, type TeamMember } from "@/lib/team";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface TeamPickerProps {
   open: boolean;

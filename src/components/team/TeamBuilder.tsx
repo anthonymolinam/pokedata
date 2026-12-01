@@ -26,7 +26,7 @@ import { getDictionary } from "@/constants/translations";
 import { getCachedMember, loadTeamMembers } from "@/lib/team-members";
 import { pickRandomMembers } from "@/lib/team-random";
 import { diceAllows, getDiceFilters } from "@/lib/dice-filters";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Pide los miembros que faltan y, cuando llegan, limpia el equipo que se ve:
 // descarta los slugs desconocidos y cambia cada slug por el que devuelve la

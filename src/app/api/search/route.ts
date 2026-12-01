@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { searchPokemonGlobal, searchPokemonMatches } from "@/lib/pokeapi";
 
+// La respuesta depende solo de la URL: el navegador y la CDN pueden guardarla
+const CACHE_CONTROL =
+  "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawQuery = searchParams.get("q") || "";
@@ -13,7 +17,10 @@ export async function GET(request: Request) {
   const matches = await searchPokemonMatches(rawQuery);
 
   if (matches.length === 0) {
-    return NextResponse.json({ results: [], totalMatches: 0, hasMore: false });
+    return NextResponse.json(
+      { results: [], totalMatches: 0, hasMore: false },
+      { headers: { "Cache-Control": CACHE_CONTROL } },
+    );
   }
 
   const { results, hasMore } = await searchPokemonGlobal(
@@ -22,9 +29,8 @@ export async function GET(request: Request) {
     limit,
   );
 
-  return NextResponse.json({
-    results,
-    totalMatches: matches.length,
-    hasMore,
-  });
+  return NextResponse.json(
+    { results, totalMatches: matches.length, hasMore },
+    { headers: { "Cache-Control": CACHE_CONTROL } },
+  );
 }

@@ -2,7 +2,7 @@ import { TypeEffectiveness } from "@/lib/type-matrix";
 import { getDictionary } from "@/constants/translations";
 import { isPokemonType } from "@/constants/typeColors";
 import type { PokemonType } from "@/constants/typeChart";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface TypeWeaknessesProps {
   effectiveness: TypeEffectiveness;

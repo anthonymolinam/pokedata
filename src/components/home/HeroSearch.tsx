@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useUrlSearchParams } from "@/lib/url-search-params";
 import { Search, X } from "lucide-react";
 import { getDictionary } from "@/constants/translations";
 import { isHeroSearchVisible, setHeroSearchVisible } from "@/lib/hero-search-visibility";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Espera tras la última tecla antes de buscar
 const DEBOUNCE_MS = 300;
@@ -18,7 +19,7 @@ const HEADER_HEIGHT = 72;
 // en ?q=, junto a los filtros: sin JavaScript, Intro envía el formulario.
 export default function HeroSearch({ locale }: { locale: Locale }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = useUrlSearchParams();
   const { hero } = getDictionary(locale);
   const urlQuery = searchParams.get("q") ?? "";
 

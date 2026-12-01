@@ -2,7 +2,7 @@ import Link from "next/link";
 import LensMark from "@/components/common/LensMark";
 import { getLocalizedPath } from "@/constants/routes";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 const REPO_URL = "https://github.com/anthonymolinam/pokedata";
 
@@ -15,7 +15,11 @@ const lift =
 export default function SiteFooter({ locale }: { locale: Locale }) {
   const { nav, footer } = getDictionary(locale);
 
-  const commitSha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA;
+  // El commit del despliegue: Vercel lo da en NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA
+  // y Workers Builds de Cloudflare en WORKERS_CI_COMMIT_SHA (next.config.ts lo
+  // copia a NEXT_PUBLIC_COMMIT_SHA al compilar)
+  const commitSha =
+    process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA;
   const shortSha = commitSha ? commitSha.slice(0, 7) : "dev";
   const commitUrl = commitSha ? `${REPO_URL}/commit/${commitSha}` : REPO_URL;
 

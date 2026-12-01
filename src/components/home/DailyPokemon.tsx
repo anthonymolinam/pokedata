@@ -1,33 +1,55 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Artwork from "@/components/common/Artwork";
 import Die from "@/components/common/Die";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { formatPokemonDisplayName } from "@/lib/pokeapi";
+import { formatPokemonDisplayName } from "@/lib/pokemon-display-name";
 import { ARTWORK_SIZE, artworkUrl, figureStyle } from "@/lib/artwork";
-import { pickDistinctTypes, type DailyPokemon as Daily } from "@/lib/daily";
+import {
+  getDailyPokemonFor,
+  pickDistinctTypes,
+  utcDateKey,
+  type DailyPokemon as Daily,
+} from "@/lib/daily";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 const BOUNCE = [0.34, 1.56, 0.64, 1] as const;
 
 interface DailyPokemonProps {
   locale: Locale;
   today: Daily[];
+  // Día UTC con el que el servidor calculó `today` (AAAA-MM-DD)
+  dateKey: string;
 }
 
 // Pokémon del día (DESIGN.md §4.2): tres columnas en el color de su tipo
 // principal, cada una un enlace a la ficha, y un dado que baraja otros tres
 // con la misma regla de tipos distintos. Lo barajado no se guarda.
-export default function DailyPokemon({ locale, today }: DailyPokemonProps) {
+export default function DailyPokemon({ locale, today: serverToday, dateKey }: DailyPokemonProps) {
   const reduceMotion = useReducedMotion();
   const { hero, card } = getDictionary(locale);
   // Solo el dado cambia lo que se ve: buscar o filtrar vuelve a renderizar la
   // página y trae un `today` nuevo, pero con los mismos Pokémon
   const [shuffled, setShuffled] = useState<Daily[] | null>(null);
+  // La portada es estática y se regenera cada hora: si su HTML es del día UTC
+  // anterior, los de hoy se calculan aquí con el índice
+  const [fresh, setFresh] = useState<Daily[] | null>(null);
+  useEffect(() => {
+    const now = new Date();
+    if (utcDateKey(now) === dateKey) return;
+    let cancelled = false;
+    import("@/data/pokemon-index.json").then(({ default: index }) => {
+      if (!cancelled) setFresh(getDailyPokemonFor(index, now));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dateKey]);
+  const today = fresh ?? serverToday;
   const [spins, setSpins] = useState(0);
   const shown = shuffled ?? today;
 
@@ -88,6 +110,8 @@ export default function DailyPokemon({ locale, today }: DailyPokemonProps) {
               >
                 <Link
                   href={hrefFor(pokemon.name)}
+                  // Sin precarga, como las tarjetas de la rejilla (PokemonCard)
+                  prefetch={false}
                   aria-label={`${hero.viewCard} ${formatPokemonDisplayName(pokemon.name)}`}
                   data-type={pokemon.types[0]}
                   className="group relative flex h-full items-end p-2.5 md:p-4 overflow-hidden rounded-surface [--pill:2.5rem] md:[--pill:3.5rem] bg-field text-ink [container-type:size] focus-visible:outline-ink motion-safe:transition-transform duration-[350ms] ease-[cubic-bezier(.34,1.56,.64,1)] motion-safe:hover:-translate-y-1.5 active:scale-[0.98]"

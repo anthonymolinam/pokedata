@@ -5,7 +5,7 @@ import type { TeamMember } from "@/lib/team";
 import { teamStats } from "@/lib/team-analysis";
 import { useReveal } from "@/lib/use-reveal";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Panel «Estadísticas base» (DESIGN.md §4.9): el total medio del equipo y una
 // barra por estadística con la media sobre 255 y el mejor miembro. Las barras

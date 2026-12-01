@@ -2,15 +2,17 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import {
+import type {
   PokemonDetail,
   PokemonVariety,
   EvolutionStage,
   AdjacentPokemon,
-  getPokemonVariantSummary,
 } from "@/lib/pokeapi";
+import { getPokemonVariantSummary } from "@/lib/pokemon-variant-summary";
 import { calculateTypeWeaknesses } from "@/lib/type-matrix";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
+import { useUrlSearchParams } from "@/lib/url-search-params";
+import { resolveCanonicalPokemonName } from "@/constants/pokemonAliases";
 import PokemonStage from "./PokemonStage";
 import BaseStats from "./BaseStats";
 import EvolutionTree from "./EvolutionTree";
@@ -20,7 +22,6 @@ import PokemonNavigation from "./PokemonNavigation";
 interface PokemonDetailViewProps {
   pokemon: PokemonDetail;
   evolutionChain: EvolutionStage | null;
-  initialVariantName?: string;
   prevPokemon: AdjacentPokemon | null;
   nextPokemon: AdjacentPokemon | null;
   locale?: string;
@@ -29,12 +30,17 @@ interface PokemonDetailViewProps {
 export default function PokemonDetailView({
   pokemon,
   evolutionChain,
-  initialVariantName,
   prevPokemon,
   nextPokemon,
   locale: rawLocale = "es",
 }: PokemonDetailViewProps) {
   const locale: Locale = rawLocale === "en" ? "en" : "es";
+  // La forma de ?variant= (admite alias en español). La ficha es estática: en
+  // el HTML va la forma por defecto y la de la URL se aplica al hidratar
+  const variantParam = useUrlSearchParams().get("variant");
+  const initialVariantName = variantParam
+    ? resolveCanonicalPokemonName(variantParam)
+    : undefined;
   // Initialize with the variant specified in initialVariantName if it exists
   const [selectedVariant, setSelectedVariant] = useState<PokemonVariety | null>(
     () => {

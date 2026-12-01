@@ -5,11 +5,7 @@ import {
   countResults,
   getFilteredIds,
   getSearchMatches,
-  homeQueryKey,
-  homeQueryParams,
-  needsBrowserFavorites,
-  parseBrowserFavoritesQuery,
-  parseHomeQuery,
+  parseHomeApiQuery,
   type HomeQueryDeps,
   type Query,
 } from "@/lib/home-query";
@@ -56,39 +52,6 @@ const query = (over: Partial<Query> = {}): Query => ({
 });
 
 const ids = (list: { id: number }[]) => list.map((m) => m.id);
-
-// --- Lectura de la URL y la cookie ---
-
-test("la cookie solo se lee con ?fav=1", async () => {
-  let reads = 0;
-  const read = async () => {
-    reads++;
-    return encodeFavoritesCookie(FAVORITES);
-  };
-  const without = await parseHomeQuery({ gen: "1", fav: "true" }, read);
-  assert.equal(reads, 0);
-  assert.equal(without.fav, false);
-  assert.equal(without.favorites, null);
-
-  const withFav = await parseHomeQuery({ gen: "1", fav: "1" }, read);
-  assert.equal(reads, 1);
-  assert.equal(withFav.fav, true);
-  assert.deepEqual(withFav.favorites, FAVORITES);
-  assert.equal(withFav.genId, 1);
-});
-
-test("con ?fav=1 y la cookie ausente o inválida no se filtra y pasa al navegador", async () => {
-  for (const cookie of [undefined, null, "", "2.AQ", "1.%%", "1." + "A".repeat(4000)]) {
-    const q = await parseHomeQuery({ fav: "1" }, async () => cookie);
-    assert.equal(q.favorites, null, String(cookie).slice(0, 10));
-    assert.equal(needsBrowserFavorites(q), true);
-  }
-  // "1." es una lista vacía válida: el servidor filtra y da 0
-  const empty = await parseHomeQuery({ fav: "1" }, async () => "1.");
-  assert.deepEqual(empty.favorites, []);
-  assert.equal(needsBrowserFavorites(empty), false);
-  assert.equal(await countResults(empty, deps), 0);
-});
 
 // --- Intersecciones ---
 
@@ -143,33 +106,9 @@ test("sin ?fav=1 todo sigue como antes", async () => {
   );
 });
 
-// --- Paginación y Suspense ---
+// --- GET /api/home?fav=<mapa de bits>&types=&gen=&q= ---
 
-test("la paginación lleva ?fav=1 y nunca la lista", () => {
-  const params = homeQueryParams(query({ genId: 1, types: ["fire"], q: "char" }));
-  assert.equal(params.get("fav"), "1");
-  assert.equal(params.get("gen"), "1");
-  assert.equal(params.get("types"), "fire");
-  assert.equal(params.get("q"), "char");
-  assert.equal([...params.keys()].length, 4);
-  assert.equal(homeQueryParams(query({ fav: false, favorites: null })).has("fav"), false);
-});
-
-test("la clave de Suspense cambia con ?fav=1 y con los favoritos", () => {
-  const keys = new Set([
-    homeQueryKey(query({ fav: false, favorites: null })),
-    homeQueryKey(query()),
-    homeQueryKey(query({ favorites: [25] })),
-    homeQueryKey(query({ favorites: null })),
-    homeQueryKey(query({ genId: 1 })),
-  ]);
-  assert.equal(keys.size, 5);
-  assert.equal(homeQueryKey(query()), homeQueryKey(query({ favorites: [...FAVORITES] })));
-});
-
-// --- Modo navegador: GET /api/home?fav=<mapa de bits> ---
-
-test("modo navegador: la lista llega en ?fav= y da lo mismo que la cookie", async () => {
+test("/api/home: la lista llega en ?fav= y filtra igual", async () => {
   const fav = encodeFavoritesCookie(FAVORITES);
   const combos: [string, Partial<Query>][] = [
     ["", {}],
@@ -179,17 +118,28 @@ test("modo navegador: la lista llega en ?fav= y da lo mismo que la cookie", asyn
     ["gen=9&types=water", { genId: 9, types: ["water"] }],
   ];
   for (const [extra, over] of combos) {
-    const browser = parseBrowserFavoritesQuery(new URLSearchParams(`fav=${fav}&${extra}`));
+    const browser = parseHomeApiQuery(new URLSearchParams(`fav=${fav}&${extra}`));
     assert.ok(browser);
     assert.deepEqual(browser, query(over));
     assert.equal(await countResults(browser, deps), await countResults(query(over), deps));
   }
 });
 
-test("modo navegador: ?fav= que falta o no es válido no se adivina", () => {
+test("/api/home: ?fav= que no es válido no se adivina", () => {
   for (const fav of ["", "1", "2.AQ", "1.@@", "1." + "A".repeat(4000), "1." + "_".repeat(200)]) {
-    assert.equal(parseBrowserFavoritesQuery(new URLSearchParams({ fav })), null, fav.slice(0, 12));
+    assert.equal(parseHomeApiQuery(new URLSearchParams({ fav })), null, fav.slice(0, 12));
   }
-  assert.equal(parseBrowserFavoritesQuery(new URLSearchParams("gen=1")), null);
-  assert.deepEqual(parseBrowserFavoritesQuery(new URLSearchParams("fav=1."))?.favorites, []);
+  assert.deepEqual(parseHomeApiQuery(new URLSearchParams("fav=1."))?.favorites, []);
+});
+
+test("/api/home: sin ?fav= no se filtra por favoritos", async () => {
+  const q = parseHomeApiQuery(new URLSearchParams("gen=1&q=char&types="));
+  assert.deepEqual(q, query({ fav: false, favorites: null, genId: 1, q: "char" }));
+  const none = parseHomeApiQuery(new URLSearchParams(""));
+  assert.ok(none);
+  assert.equal(await countResults(none, deps), 1025);
+  // "1." es una lista vacía válida: 0, no todos
+  const empty = parseHomeApiQuery(new URLSearchParams("fav=1."));
+  assert.ok(empty);
+  assert.equal(await countResults(empty, deps), 0);
 });

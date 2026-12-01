@@ -12,7 +12,7 @@ import { ARTWORK_SIZE, artworkUrl, figureStyle } from "@/lib/artwork";
 import { TEAM_SIZE, type TeamMember } from "@/lib/team";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Hueco de la fila: un miembro, un miembro que aún se está cargando o vacío
 export type TeamSlot =

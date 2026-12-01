@@ -6,10 +6,8 @@ import {
   LAST_SPECIES,
   decodeFavoritesCookie,
   encodeFavoritesCookie,
-  favoritesCookieString,
   normalizeFavorites,
   parseStoredFavorites,
-  readFavoritesCookieValue,
   serializeFavorites,
 } from "@/lib/favorites";
 
@@ -50,11 +48,10 @@ test("cookie con Pikachu: 4 bytes", () => {
   assert.deepEqual(decodeFavoritesCookie(value), [25]);
 });
 
-test("cookie con los 1025: 172 caracteres y cabecera de menos de 260 bytes", () => {
+test("mapa de bits con los 1025: 172 caracteres", () => {
   const value = encodeFavoritesCookie(all);
   assert.equal(value.length - 2, 172);
   assert.deepEqual(decodeFavoritesCookie(value), all);
-  assert.ok(Buffer.byteLength(favoritesCookieString(all)) < 260);
 });
 
 test("cookie: ida y vuelta con listas variadas", () => {
@@ -84,10 +81,4 @@ test("cookie inválida cuenta como ausente, no como «sin favoritos»", () => {
   assert.equal(decodeFavoritesCookie("1." + Buffer.from(bytes).toString("base64url")), null);
   assert.equal(decodeFavoritesCookie(null), null);
   assert.equal(decodeFavoritesCookie(undefined), null);
-});
-
-test("leer la cookie de una cabecera Cookie", () => {
-  assert.equal(readFavoritesCookieValue("a=1; pokedata-favorites=1.AAAAAQ; b=2"), "1.AAAAAQ");
-  assert.equal(readFavoritesCookieValue("pokedata-team=x"), null);
-  assert.equal(readFavoritesCookieValue(""), null);
 });

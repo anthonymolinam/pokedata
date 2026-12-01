@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { TeamMember } from "@/lib/team";
 import { offensiveCoverage } from "@/lib/team-analysis";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 const fill = (text: string, n: number) => text.replace("{n}", String(n));
 

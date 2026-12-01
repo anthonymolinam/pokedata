@@ -1,13 +1,14 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
-import { PokemonSummary, formatPokemonDisplayName } from "@/lib/pokeapi";
+import type { PokemonSummary } from "@/lib/pokeapi";
+import { formatPokemonDisplayName } from "@/lib/pokemon-display-name";
 import PokemonCard from "@/components/pokemon/PokemonCard";
 import FavoriteButton from "@/components/common/FavoriteButton";
 import { CARD_GRID } from "@/components/pokemon/PokemonCardSkeleton";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Solo las 24 primeras tarjetas entran con el «pop» (§6)
 const POP_LIMIT = 24;

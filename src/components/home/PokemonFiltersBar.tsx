@@ -10,7 +10,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useUrlSearchParams } from "@/lib/url-search-params";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Check, Heart, SlidersHorizontal, X } from "lucide-react";
 import { GENERATIONS } from "@/constants/generations";
@@ -21,10 +22,8 @@ import {
   getFavoritesServerSnapshot,
   getFavoritesSnapshot,
   subscribeToFavorites,
-  syncFavoritesCookie,
-  getFavoritesCookieOk,
 } from "@/lib/favorites";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Un Pokémon tiene como mucho dos tipos y el filtro es su intersección: al
 // elegir un tercero, sustituye al segundo
@@ -60,8 +59,6 @@ const subscribeMobile = (onChange: () => void) => {
 
 interface PokemonFiltersBarProps {
   locale: Locale;
-  // «Pokédex Nacional» o la región activa
-  title: string;
   // Recuento («151 Pokémon»); llega aparte porque depende de los datos
   count: ReactNode;
 }
@@ -73,11 +70,10 @@ interface PokemonFiltersBarProps {
 // aplica con «Aplicar».
 export default function PokemonFiltersBar({
   locale,
-  title,
   count,
 }: PokemonFiltersBarProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = useUrlSearchParams();
   const reduceMotion = useReducedMotion();
   const { filters, typeNames, favorites: favoritesText } = getDictionary(locale);
   // Los favoritos guardados, para la cifra de la pastilla (§4.10). El panel
@@ -103,6 +99,12 @@ export default function PokemonFiltersBar({
   const urlGen = GENERATIONS.some((g) => g.id === genParam) ? genParam : null;
   // ?fav=1 es «mis favoritos»: los de quien abre la página
   const urlFav = searchParams.get("fav") === "1";
+  // Con región manda la región; si no, «Tus favoritos» con ?fav=1
+  const title = urlGen
+    ? filters.regionNames[urlGen - 1]
+    : urlFav
+      ? favoritesText.title
+      : filters.national;
 
   // Los filtros aplicados cambian al momento, sin esperar a la nueva URL
   const [, startTransition] = useTransition();
@@ -130,15 +132,6 @@ export default function PokemonFiltersBar({
   const dirty = draftKey !== appliedKey;
 
   const regionName = (id: number) => filters.regionNames[id - 1];
-
-  // Al cargar, si la cookie no coincide con localStorage se reescribe, y con
-  // ?fav=1 el servidor vuelve a calcular la rejilla con la buena (§4.10). Si
-  // la cookie no llega ni reescrita, no se pide: la calcula el navegador.
-  useEffect(() => {
-    if (syncFavoritesCookie() && urlFav && getFavoritesCookieOk()) router.refresh();
-    // Solo al montar: después cada cambio ya escribe la cookie
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const navigate = (types: PokemonType[], gen: number | null, fav: boolean) => {
     const params = new URLSearchParams();

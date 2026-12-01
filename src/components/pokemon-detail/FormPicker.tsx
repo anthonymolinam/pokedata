@@ -4,7 +4,7 @@ import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "rea
 import type { PokemonVariety } from "@/lib/pokeapi";
 import { formatVariantLabel } from "@/lib/pokemon-names";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface FormPickerProps {
   varieties: PokemonVariety[];

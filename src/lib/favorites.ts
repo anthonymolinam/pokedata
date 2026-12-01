@@ -1,11 +1,13 @@
 // Favoritos (DESIGN.md §4.10): números de especie (1–1025) guardados en el
 // navegador. Se guardan por especie, no por forma: Rotom Lavado y Rotom
 // comparten corazón. Aquí viven el guardado en localStorage, el almacén para
-// useSyncExternalStore y la copia para el servidor en una cookie con un mapa
-// de bits. Sin interfaz.
+// useSyncExternalStore y el mapa de bits con el que la portada pide a
+// /api/home la vista ?fav=1. Sin interfaz. Antes el mapa iba también en una
+// cookie para el servidor; ya no se escribe, para que la portada sea estática.
 
 export const FAVORITES_STORAGE_KEY = "pokedata-favorites";
-export const FAVORITES_COOKIE = "pokedata-favorites";
+// La cookie de versiones anteriores, que se borra al cargar los favoritos
+const LEGACY_COOKIE = "pokedata-favorites";
 const FAVORITES_VERSION = 1;
 
 // Última especie conocida. Debe coincidir con la longitud de
@@ -13,11 +15,10 @@ const FAVORITES_VERSION = 1;
 // el índice para no meterlo en el paquete del cliente.
 export const LAST_SPECIES = 1025;
 
-// Tope del valor de la cookie: el límite es de unos 4 KB contando nombre,
-// valor y atributos
+// Tope del mapa de bits (era el de la cookie, de unos 4 KB): los 1025 caben
+// en 172 caracteres
 export const FAVORITES_COOKIE_MAX_VALUE = 3900;
 const COOKIE_PREFIX = `${FAVORITES_VERSION}.`;
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 // --- Normalización ---
 
@@ -55,7 +56,7 @@ export function serializeFavorites(ids: readonly number[]): string {
   return JSON.stringify({ v: FAVORITES_VERSION, ids: normalizeFavorites(ids) });
 }
 
-// --- Cookie: "1." + mapa de bits en base64url ---
+// --- Mapa de bits: "1." + base64url (el formato de la antigua cookie) ---
 
 // Un bit por especie: el bit n − 1 para el número n, del menos significativo
 // al más significativo de cada byte. Los bytes se cortan tras el último
@@ -106,27 +107,12 @@ export function decodeFavoritesCookie(value: string | null | undefined): number[
   return ids;
 }
 
-// La cookie completa para document.cookie: nombre, valor y atributos
-export function favoritesCookieString(ids: readonly number[]): string {
-  return `${FAVORITES_COOKIE}=${encodeFavoritesCookie(ids)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
-}
-
-// El valor de la cookie dentro de una cabecera Cookie o de document.cookie, o
-// null si no está
-export function readFavoritesCookieValue(cookieHeader: string): string | null {
-  for (const part of cookieHeader.split(";")) {
-    const eq = part.indexOf("=");
-    if (eq !== -1 && part.slice(0, eq).trim() === FAVORITES_COOKIE) return part.slice(eq + 1).trim();
-  }
-  return null;
-}
-
 // --- Almacén para useSyncExternalStore ---
 
 // Como el equipo (src/lib/team.ts): la copia en memoria es la fuente, se carga
-// de localStorage en la primera lectura y cada cambio se guarda después, en
-// localStorage y en la cookie. Sin localStorage los favoritos viven en memoria
-// durante la visita. La instantánea es la misma lista mientras no cambie.
+// de localStorage en la primera lectura y cada cambio se guarda después en
+// localStorage. Sin localStorage los favoritos viven en memoria durante la
+// visita. La instantánea es la misma lista mientras no cambie.
 const FAVORITES_EVENT = "pokedata-favorites";
 let current: number[] | null = null;
 
@@ -138,57 +124,23 @@ function readStoredFavorites(): number[] {
   }
 }
 
-// Si la cookie que ve el servidor es la de localStorage. null hasta la primera
-// comprobación. Tras cada escritura se lee de vuelta con document.cookie: si
-// no coincide (cookies bloqueadas, escritura fallida), la portada pasa a modo
-// navegador para esta visita (§4.10).
-let cookieOk: boolean | null = null;
-
-function setCookieOk(ok: boolean) {
-  if (cookieOk === ok) return;
-  cookieOk = ok;
-  window.dispatchEvent(new Event(FAVORITES_EVENT));
-}
-
-function cookieMatches(ids: readonly number[]): boolean {
+// La cookie de versiones anteriores ya no la lee nadie: se borra una vez para
+// que no viaje en cada petición
+function clearLegacyCookie() {
   try {
-    return readFavoritesCookieValue(document.cookie) === encodeFavoritesCookie(ids);
+    if (document.cookie.includes(`${LEGACY_COOKIE}=`)) {
+      document.cookie = `${LEGACY_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+    }
   } catch {
-    return false;
+    // Sin cookies no hay nada que borrar
   }
-}
-
-function writeFavoritesCookie(ids: readonly number[]) {
-  try {
-    document.cookie = favoritesCookieString(ids);
-  } catch {
-    // Sin cookies el filtro se calcula en el navegador (modo navegador)
-  }
-  setCookieOk(cookieMatches(ids));
-}
-
-// Para useSyncExternalStore (con subscribeToFavorites): false solo cuando ya se
-// comprobó que la cookie no llega; null mientras no se sepa
-export function getFavoritesCookieOk(): boolean | null {
-  return cookieOk;
-}
-
-// Al cargar la portada manda localStorage: si la cookie no coincide (se borró,
-// caducó o la cambió otra cosa), se reescribe. Devuelve si hubo que hacerlo,
-// para que la portada con ?fav=1 pida de nuevo el resultado al servidor.
-// Tras reescribirla se lee de vuelta: si no llega, getFavoritesCookieOk() da
-// false y la portada no pide nada al servidor, lo calcula el navegador.
-export function syncFavoritesCookie(): boolean {
-  if (cookieMatches(getFavoritesSnapshot())) {
-    setCookieOk(true);
-    return false;
-  }
-  writeFavoritesCookie(getFavoritesSnapshot());
-  return true;
 }
 
 export function getFavoritesSnapshot(): number[] {
-  if (current === null) current = readStoredFavorites();
+  if (current === null) {
+    current = readStoredFavorites();
+    clearLegacyCookie();
+  }
   return current;
 }
 
@@ -210,7 +162,6 @@ export function setFavorites(ids: readonly number[]) {
   } catch {
     // Sin almacenamiento los favoritos viven solo en memoria durante esta visita
   }
-  writeFavoritesCookie(next);
   window.dispatchEvent(new Event(FAVORITES_EVENT));
 }
 
@@ -223,7 +174,7 @@ export function toggleFavorite(id: number): boolean {
 }
 
 // Cambios desde esta pestaña y desde otras (evento storage, que recarga la
-// lista sin volver a escribirla: la otra pestaña ya escribió la cookie)
+// lista sin volver a escribirla: ya la guardó la otra pestaña)
 export function subscribeToFavorites(onChange: () => void): () => void {
   // Cada suscriptor escucha storage, pero solo el primero ve la lista distinta:
   // por eso no avisa solo a su componente, sino a todos con el evento propio

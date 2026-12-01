@@ -2,11 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Loader2, Search, X } from "lucide-react";
-import { PokemonSummary } from "@/lib/pokeapi";
+import type { PokemonSummary } from "@/lib/pokeapi";
 import { DailyPokemon } from "@/lib/daily";
 import { artworkUrl } from "@/lib/artwork";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import PokemonCard from "@/components/pokemon/PokemonCard";
 
 // Capa flotante: una de las sombras permitidas (DESIGN.md §4.0)

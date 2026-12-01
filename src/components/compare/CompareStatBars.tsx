@@ -1,15 +1,15 @@
 "use client";
 
-import { PokemonDetail } from "@/lib/pokeapi";
+import type { ComparePokemon } from "@/lib/pokeapi";
 import { formatPokemonHeroName } from "@/lib/pokemon-names";
 import { useReveal } from "@/lib/use-reveal";
 import { isPokemonType } from "@/constants/typeColors";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface CompareStatBarsProps {
-  pokemon1: PokemonDetail;
-  pokemon2: PokemonDetail;
+  pokemon1: ComparePokemon;
+  pokemon2: ComparePokemon;
   locale: Locale;
 }
 
@@ -20,7 +20,7 @@ const STAT_KEYS = ["hp", "attack", "defense", "special-attack", "special-defense
 const row =
   "grid grid-cols-[2.75rem_1fr_1fr_2.75rem] items-center gap-x-2 md:grid-cols-[3.5rem_1fr_minmax(7rem,9rem)_1fr_3.5rem] md:gap-x-4";
 
-function primaryType(pokemon: PokemonDetail): string {
+function primaryType(pokemon: ComparePokemon): string {
   return pokemon.types.map((t) => t.toLowerCase()).find(isPokemonType) ?? "normal";
 }
 

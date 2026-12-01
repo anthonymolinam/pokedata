@@ -2,7 +2,7 @@
 
 import { getDictionary } from "@/constants/translations";
 import { useReveal } from "@/lib/use-reveal";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface BaseStatsProps {
   stats: { name: string; value: number }[];

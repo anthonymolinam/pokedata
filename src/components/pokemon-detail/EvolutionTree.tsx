@@ -2,12 +2,12 @@
 
 import type { CSSProperties } from "react";
 import { ArrowDown, ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
-import { EvolutionStage } from "@/lib/pokeapi";
+import type { EvolutionStage } from "@/lib/pokeapi";
 import PokemonCard from "@/components/pokemon/PokemonCard";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
 import { isPokemonType } from "@/constants/typeColors";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface EvolutionTreeProps {
   currentPokemonName: string;

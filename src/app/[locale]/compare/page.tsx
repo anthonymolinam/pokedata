@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getPokemonDetail } from "@/lib/pokeapi";
+import { getComparePokemon } from "@/lib/pokeapi";
 import { getDictionary } from "@/constants/translations";
 import { resolveCanonicalPokemonName } from "@/constants/pokemonAliases";
 import { formatPokemonSlugName } from "@/lib/pokemon-names";
@@ -7,7 +7,7 @@ import { getLocalizedPath } from "@/constants/routes";
 import CompareHeader from "@/components/compare/CompareHeader";
 import CompareStatBars from "@/components/compare/CompareStatBars";
 import { getDailyPokemon } from "@/lib/daily-server";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { pageMetadata } from "@/lib/metadata";
 
 interface ComparePageProps {
@@ -106,8 +106,8 @@ export default async function ComparePage({
   const { compare } = getDictionary(locale);
 
   const [pokemon1, pokemon2] = await Promise.all([
-    p1 ? getPokemonDetail(p1).catch(() => null) : null,
-    p2 ? getPokemonDetail(p2).catch(() => null) : null,
+    p1 ? getComparePokemon(p1).catch(() => null) : null,
+    p2 ? getComparePokemon(p2).catch(() => null) : null,
   ]);
 
   return (
