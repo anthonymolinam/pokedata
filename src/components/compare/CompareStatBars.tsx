@@ -5,7 +5,7 @@ import { formatPokemonHeroName } from "@/lib/pokemon-names";
 import { useReveal } from "@/lib/use-reveal";
 import { isPokemonType } from "@/constants/typeColors";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface CompareStatBarsProps {
   pokemon1: PokemonDetail;

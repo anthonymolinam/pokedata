@@ -23,7 +23,7 @@ import {
   getFavoritesSnapshot,
   subscribeToFavorites,
 } from "@/lib/favorites";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Un Pokémon tiene como mucho dos tipos y el filtro es su intersección: al
 // elegir un tercero, sustituye al segundo

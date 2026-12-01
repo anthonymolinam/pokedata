@@ -6,7 +6,7 @@ import { encodeFavoritesCookie, getFavoritesSnapshot } from "@/lib/favorites";
 import { useUrlSearchParams } from "@/lib/url-search-params";
 import PokemonGrid from "@/components/home/PokemonGrid";
 import { PokemonGridSkeleton } from "@/components/pokemon/PokemonCardSkeleton";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // La portada es estática (DESIGN.md §4.10): su HTML es la Pokédex Nacional,
 // página 1. Con búsqueda (?q=), filtros (?types=, ?gen=), favoritos (?fav=1)

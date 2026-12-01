@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import type { Locale } from "@/proxy";
+import type { Locale } from "@/lib/locale";
 
 // Dirección pública del sitio para canónicas, hreflang, sitemap y robots: el
 // dominio propio, salvo que NEXT_PUBLIC_SITE_URL diga otra (una vista previa).
-// Siempre sin www y nunca *.vercel.app: ambos redirigen con 301 (src/proxy.ts)
+// Siempre sin www y nunca *.vercel.app: ambos redirigen con 301 (next.config.ts)
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://pokedata.app"
 ).replace(/\/$/, "");

@@ -7,7 +7,7 @@ import Toast, { type ToastMessage } from "@/components/common/Toast";
 import { TEAM_SIZE, getTeamServerSnapshot, getTeamSnapshot, setTeam, subscribeToTeam } from "@/lib/team";
 import { getLocalizedPath } from "@/constants/routes";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 type State = "add" | "in" | "full";
 

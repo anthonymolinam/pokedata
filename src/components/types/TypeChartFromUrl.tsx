@@ -3,7 +3,7 @@
 import TypeChart, { type TypeSelection } from "@/components/types/TypeChart";
 import { isPokemonType } from "@/constants/typeColors";
 import { useUrlSearchParams } from "@/lib/url-search-params";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // La tabla con la fila (?atk=fire) o la columna (?def=fire) elegida; los
 // enlaces antiguos con ?type= abren la fila. La página es estática: el HTML

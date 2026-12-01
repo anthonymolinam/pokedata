@@ -5,7 +5,7 @@ import { PokemonSummary, formatPokemonDisplayName } from "@/lib/pokeapi";
 import { ART_TOP_ZONE, getArtworkFit } from "@/lib/artwork";
 import { isPokemonType } from "@/constants/typeColors";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface PokemonCardProps {
   pokemon: PokemonSummary;

@@ -7,13 +7,13 @@ import SiteFooter from "@/components/common/SiteFooter";
 import MotionProvider from "@/components/common/MotionProvider";
 import InlineScript from "@/components/common/InlineScript";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { THEME_COLORS, themeScript } from "@/lib/theme";
 import { SITE_NAME, SITE_URL, TITLE_TEMPLATE } from "@/lib/metadata";
 import { SearchParamsSync } from "@/lib/url-search-params";
 
 // Los dos idiomas se prerenderizan; cualquier otro primer segmento ya lo
-// redirige el proxy a /es o /en. Sin dynamicParams = false: se heredaría y las
+// redirige next.config.ts a /es. Sin dynamicParams = false: se heredaría y las
 // fichas, que se generan bajo demanda, darían 404
 export function generateStaticParams() {
   return [{ locale: "es" }, { locale: "en" }];

@@ -10,7 +10,7 @@ import {
   subscribeToDiceFilters,
 } from "@/lib/dice-filters";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Opciones del dado (DESIGN.md §4.9): botón redondo de 44px junto al dado, con
 // el mismo globo, que abre una capa flotante con un interruptor por clase de

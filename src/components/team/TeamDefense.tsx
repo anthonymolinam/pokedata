@@ -8,7 +8,7 @@ import { TEAM_SIZE, type TeamMember } from "@/lib/team";
 import { biggestRisk, defenseMatrix, type DefenseRow, type Multiplier } from "@/lib/team-analysis";
 import { POKEMON_TYPES } from "@/constants/typeChart";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 type Dictionary = ReturnType<typeof getDictionary>;
 

@@ -8,7 +8,7 @@ import { formatPokemonHeroName, formatVariantLabel } from "@/lib/pokemon-names";
 import { isPokemonType } from "@/constants/typeColors";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import PokemonSelectModal from "./PokemonSelectModal";
 
 type Slot = 1 | 2;

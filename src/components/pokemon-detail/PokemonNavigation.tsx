@@ -9,7 +9,7 @@ import { figureStyle } from "@/lib/artwork";
 import { formatPokemonHeroName } from "@/lib/pokemon-names";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface PokemonNavigationProps {
   prev: AdjacentPokemon | null;

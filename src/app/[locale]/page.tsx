@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getPaginatedPokemonList } from "@/lib/pokeapi";
 import { HOME_PAGE_SIZE } from "@/lib/home-query";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { pageMetadata } from "@/lib/metadata";
 import HomeHero from "@/components/home/HomeHero";
 import PokemonGrid from "@/components/home/PokemonGrid";

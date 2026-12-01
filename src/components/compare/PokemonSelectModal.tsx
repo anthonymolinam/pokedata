@@ -6,7 +6,7 @@ import { PokemonSummary } from "@/lib/pokeapi";
 import { DailyPokemon } from "@/lib/daily";
 import { artworkUrl } from "@/lib/artwork";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import PokemonCard from "@/components/pokemon/PokemonCard";
 
 // Capa flotante: una de las sombras permitidas (DESIGN.md §4.0)

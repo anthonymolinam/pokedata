@@ -4,7 +4,7 @@ import { useEffect, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useUrlSearchParams } from "@/lib/url-search-params";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { ROUTE_MAP, REVERSE_ROUTE_MAP } from "@/constants/routes";
 import {
   MULTILINGUAL_ALIASES,

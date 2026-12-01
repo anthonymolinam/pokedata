@@ -1,0 +1,33 @@
+// Despliegue en Cloudflare Workers con OpenNext (https://opennext.js.org/cloudflare)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "pokedata",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Archivos estáticos (_next/static, public, páginas prerenderizadas): los sirve
+  // Cloudflare sin ejecutar el Worker; las cabeceras van en public/_headers
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Autorreferencia para regenerar ISR en segundo plano; el nombre debe ser
+      // el del Worker
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "pokedata"
+    }
+  ],
+  "r2_buckets": [
+    {
+      // Caché incremental (ISR y fetch a PokéAPI). Crear el bucket antes del
+      // primer despliegue: npx wrangler r2 bucket create pokedata-opennext-cache
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "pokedata-opennext-cache"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

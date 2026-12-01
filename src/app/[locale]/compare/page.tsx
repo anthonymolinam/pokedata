@@ -7,7 +7,7 @@ import { getLocalizedPath } from "@/constants/routes";
 import CompareHeader from "@/components/compare/CompareHeader";
 import CompareStatBars from "@/components/compare/CompareStatBars";
 import { getDailyPokemon } from "@/lib/daily-server";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { pageMetadata } from "@/lib/metadata";
 
 interface ComparePageProps {

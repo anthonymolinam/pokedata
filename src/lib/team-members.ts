@@ -1,5 +1,5 @@
 import type { TeamMember } from "@/lib/team";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Datos de los miembros ya pedidos a /api/team, por idioma y slug: reordenar,
 // quitar o volver a añadir no pide nada otra vez. null es un slug que PokéAPI

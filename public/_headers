@@ -1,0 +1,4 @@
+# Cabeceras de los archivos estáticos en Cloudflare Workers (no las usa Vercel)
+# Los nombres de _next/static llevan hash: se guardan un año
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

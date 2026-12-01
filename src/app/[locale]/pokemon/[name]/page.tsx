@@ -13,7 +13,7 @@ import {
 import PokemonDetailView from "@/components/pokemon-detail/PokemonDetailView";
 import { artworkUrl, spriteUrl } from "@/lib/artwork";
 import { pageMetadata } from "@/lib/metadata";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface PageProps {
   params: Promise<{ locale: string; name: string }>;

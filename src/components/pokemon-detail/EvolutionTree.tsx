@@ -7,7 +7,7 @@ import PokemonCard from "@/components/pokemon/PokemonCard";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
 import { isPokemonType } from "@/constants/typeColors";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface EvolutionTreeProps {
   currentPokemonName: string;

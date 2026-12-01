@@ -10,7 +10,7 @@ import {
   getPokemonVariantSummary,
 } from "@/lib/pokeapi";
 import { calculateTypeWeaknesses } from "@/lib/type-matrix";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { useUrlSearchParams } from "@/lib/url-search-params";
 import { resolveCanonicalPokemonName } from "@/constants/pokemonAliases";
 import PokemonStage from "./PokemonStage";

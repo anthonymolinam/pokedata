@@ -3,7 +3,7 @@ import DailyPokemon from "@/components/home/DailyPokemon";
 import { getDailyPokemon } from "@/lib/daily-server";
 import { utcDateKey } from "@/lib/daily";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Hero compacto de la portada (DESIGN.md §4.2). En escritorio, dos columnas:
 // el panel blanco con el titular y el buscador, y el Pokémon del día. En

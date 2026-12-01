@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import TypeChartFromUrl from "@/components/types/TypeChartFromUrl";
 import { getLocalizedPath } from "@/constants/routes";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 import { getDictionary } from "@/constants/translations";
 import { pageMetadata } from "@/lib/metadata";
 

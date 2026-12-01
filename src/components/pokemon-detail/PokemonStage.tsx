@@ -13,7 +13,7 @@ import { ARTWORK_SIZE, figureStyle, spriteUrl } from "@/lib/artwork";
 import { formatPokemonHeroName, formatVariantLabel } from "@/lib/pokemon-names";
 import { isPokemonType } from "@/constants/typeColors";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 interface PokemonStageProps {
   pokemon: PokemonDetail;

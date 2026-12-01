@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { POKEMON_TYPES, TYPE_CHART, type PokemonType } from "@/constants/typeChart";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Tipo elegido en la tabla: una fila (atacante, ?atk=) o una columna
 // (defensor, ?def=)

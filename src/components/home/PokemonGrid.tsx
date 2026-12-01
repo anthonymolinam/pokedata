@@ -7,7 +7,7 @@ import FavoriteButton from "@/components/common/FavoriteButton";
 import { CARD_GRID } from "@/components/pokemon/PokemonCardSkeleton";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { getDictionary } from "@/constants/translations";
-import { Locale } from "@/proxy";
+import { Locale } from "@/lib/locale";
 
 // Solo las 24 primeras tarjetas entran con el «pop» (§6)
 const POP_LIMIT = 24;
