@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import Artwork from "@/components/common/Artwork";
-import { PokemonSummary, formatPokemonDisplayName } from "@/lib/pokeapi";
+import type { PokemonSummary } from "@/lib/pokeapi";
+import { formatPokemonDisplayName } from "@/lib/pokemon-display-name";
 import { ART_TOP_ZONE, getArtworkFit } from "@/lib/artwork";
 import { isPokemonType } from "@/constants/typeColors";
 import { getDictionary } from "@/constants/translations";
@@ -247,9 +248,13 @@ function CardRoot({ href, onSelect, selected, type, current, className, label, c
       </div>
     );
   }
+  // Sin precarga: la portada y la cadena evolutiva pintan muchas tarjetas a la
+  // vez y cada ficha precargada es una invocación en Cloudflare Workers. La
+  // ficha se pide al hacer clic (la navegación principal sí precarga)
   return (
     <Link
       href={href ?? "#"}
+      prefetch={false}
       data-type={type}
       aria-current={current ? "page" : undefined}
       className={className}

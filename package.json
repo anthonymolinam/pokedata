@@ -9,6 +9,7 @@
     "lint": "eslint",
     "artwork-bounds": "node scripts/artwork-bounds.mjs",
     "pokemon-index": "node scripts/pokemon-index.mjs",
+    "pokemon-summaries": "node scripts/pokemon-summaries.mjs",
     "species-classes": "node scripts/species-classes.mjs",
     "check-contrast": "node scripts/check-contrast.mjs",
     "logo-icons": "node scripts/logo-icons.mjs",

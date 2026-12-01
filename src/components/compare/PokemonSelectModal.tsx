@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Loader2, Search, X } from "lucide-react";
-import { PokemonSummary } from "@/lib/pokeapi";
+import type { PokemonSummary } from "@/lib/pokeapi";
 import { DailyPokemon } from "@/lib/daily";
 import { artworkUrl } from "@/lib/artwork";
 import { getDictionary } from "@/constants/translations";

@@ -2,13 +2,13 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import {
+import type {
   PokemonDetail,
   PokemonVariety,
   EvolutionStage,
   AdjacentPokemon,
-  getPokemonVariantSummary,
 } from "@/lib/pokeapi";
+import { getPokemonVariantSummary } from "@/lib/pokemon-variant-summary";
 import { calculateTypeWeaknesses } from "@/lib/type-matrix";
 import { Locale } from "@/lib/locale";
 import { useUrlSearchParams } from "@/lib/url-search-params";

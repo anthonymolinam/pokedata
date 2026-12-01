@@ -4,7 +4,7 @@ import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import Artwork from "@/components/common/Artwork";
 import { useRouter } from "next/navigation";
-import { AdjacentPokemon } from "@/lib/pokeapi";
+import type { AdjacentPokemon } from "@/lib/pokeapi";
 import { figureStyle } from "@/lib/artwork";
 import { formatPokemonHeroName } from "@/lib/pokemon-names";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";

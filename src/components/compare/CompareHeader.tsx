@@ -1,7 +1,7 @@
 import Artwork from "@/components/common/Artwork";
 import Link from "next/link";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
-import { PokemonDetail } from "@/lib/pokeapi";
+import type { ComparePokemon } from "@/lib/pokeapi";
 import { DailyPokemon } from "@/lib/daily";
 import { figureStyle } from "@/lib/artwork";
 import { formatPokemonHeroName, formatVariantLabel } from "@/lib/pokemon-names";
@@ -20,8 +20,8 @@ const spring = "ease-[cubic-bezier(.34,1.56,.64,1)] duration-[350ms]";
 const MAX_OPEN_FORMS = 4;
 
 interface CompareHeaderProps {
-  pokemon1: PokemonDetail | null;
-  pokemon2: PokemonDetail | null;
+  pokemon1: ComparePokemon | null;
+  pokemon2: ComparePokemon | null;
   p1Slug: string;
   p2Slug: string;
   basePath: string;
@@ -112,7 +112,7 @@ export default function CompareHeader({
 
 interface CompareStageProps {
   slot: Slot;
-  pokemon: PokemonDetail | null;
+  pokemon: ComparePokemon | null;
   slug: string;
   otherSlug: string;
   basePath: string;

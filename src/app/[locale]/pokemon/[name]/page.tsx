@@ -1,8 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import {
-  getPokemonDetail,
-  getEvolutionChain,
+  getPokemonPageData,
   getAdjacentPokemon,
   formatPokemonDisplayName,
 } from "@/lib/pokeapi";
@@ -12,6 +11,11 @@ import {
 } from "@/constants/pokemonAliases";
 import PokemonDetailView from "@/components/pokemon-detail/PokemonDetailView";
 import { artworkUrl, spriteUrl } from "@/lib/artwork";
+import {
+  allIndexedPokemon,
+  getIndexedId,
+  getIndexedPokemon,
+} from "@/lib/pokemon-data";
 import { pageMetadata } from "@/lib/metadata";
 import { Locale } from "@/lib/locale";
 
@@ -19,12 +23,22 @@ interface PageProps {
   params: Promise<{ locale: string; name: string }>;
 }
 
-// Fichas estáticas bajo demanda (ISR): ninguna se genera al compilar; la
-// primera visita la renderiza y se guarda una semana. La forma elegida
-// (?variant=) la aplica el navegador, así que no hace la página dinámica
+// Fichas estáticas (ISR, una semana). Las 151 primeras, las más visitadas, se
+// generan al compilar: su primera visita no pide nada a PokéAPI. Las demás se
+// renderizan en la primera visita. La forma elegida (?variant=) la aplica el
+// navegador, así que no hace la página dinámica
 export const revalidate = 604800;
-export function generateStaticParams() {
-  return [];
+const PRERENDERED = 151;
+export async function generateStaticParams({
+  params,
+}: {
+  params: { locale: string };
+}) {
+  return allIndexedPokemon()
+    .slice(0, PRERENDERED)
+    .map(({ name }) => ({
+      name: (params.locale === "es" && CANONICAL_TO_SPANISH[name]) || name,
+    }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -43,7 +57,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 
   try {
-    const pokemon = await getPokemonDetail(activePokemonName);
+    // Del índice local, sin pedir nada. Una forma o un nombre desconocido no
+    // tienen ficha propia (redirige o 404)
+    const pokemon = getIndexedPokemon(getIndexedId(activePokemonName) ?? 0);
+    if (!pokemon) throw new Error("not a species");
 
     // 1. Resolver nombre visual traducido
     const canonicalLower = pokemon.name.toLowerCase();
@@ -137,61 +154,53 @@ export default async function PokemonPage({ params }: PageProps) {
 
   const BASE_URL = "https://pokeapi.co/api/v2";
 
-  // PokéAPI tarda segundos con lo que no tiene en caché, así que todo se pide
-  // a la vez en lugar de en cadena. Las peticiones repetidas (la de la
-  // redirección y la de getPokemonDetail) Next las sirve una sola vez. Si al
-  // final se redirige, estas promesas se descartan.
-  const detailPromise = getPokemonDetail(canonicalName);
-  detailPromise.catch(() => {});
-  const evolutionPromise = getEvolutionChain(canonicalName).catch(() => null);
-  let adjacentPromise: ReturnType<typeof getAdjacentPokemon> | null = null;
-
-  // 1. Redireccionar variantes regionales o formas secundarias a la especie base
-  try {
-    // Con la misma caché que getPokemonDetail, que pide esta misma URL
-    const rawRes = await fetch(
-      `${BASE_URL}/pokemon/${encodeURIComponent(canonicalName.toLowerCase())}`,
-      { next: { revalidate: 604800 } },
-    );
-    if (rawRes.ok) {
-      const rawData = await rawRes.json();
-      const baseSpeciesName = rawData.species?.name;
-      adjacentPromise = getAdjacentPokemon(rawData.id).catch(() => ({ prev: null, next: null }));
-
-      if (
-        baseSpeciesName &&
-        baseSpeciesName.toLowerCase() !== canonicalName.toLowerCase()
-      ) {
-        // En español, si la especie base tiene alias propio, usamos su slug localizado
-        const localizedBaseName =
-          locale === "es" && CANONICAL_TO_SPANISH[baseSpeciesName.toLowerCase()]
-            ? CANONICAL_TO_SPANISH[baseSpeciesName.toLowerCase()]
-            : baseSpeciesName.toLowerCase();
-
-        redirect(
-          `/${locale}/pokemon/${localizedBaseName}?variant=${canonicalName.toLowerCase()}`,
-        );
-      }
+  // 1. Las especies están todas en el índice local. Lo que no está es una
+  // forma (rotom-wash, un id): se redirige a la ficha de su especie con
+  // ?variant=, sin pedir los datos de la ficha. Si PokéAPI tampoco la
+  // conoce, 404
+  if (!getIndexedId(canonicalName)) {
+    let baseSpeciesName: string | undefined;
+    let unknown = false;
+    try {
+      const rawRes = await fetch(
+        `${BASE_URL}/pokemon/${encodeURIComponent(canonicalName.toLowerCase())}`,
+        { next: { revalidate: 604800 } },
+      );
+      unknown = rawRes.status === 404;
+      if (rawRes.ok) baseSpeciesName = (await rawRes.json()).species?.name;
+    } catch {
+      // PokéAPI no responde: se intenta la ficha tal cual
     }
-  } catch (err) {
-    if ((err as Error).message === "NEXT_REDIRECT") throw err;
+    // PokéAPI no la conoce: 404 sin pedir más
+    if (unknown) notFound();
+
+    if (
+      baseSpeciesName &&
+      baseSpeciesName.toLowerCase() !== canonicalName.toLowerCase()
+    ) {
+      // En español, si la especie base tiene alias propio, usamos su slug localizado
+      const localizedBaseName =
+        locale === "es" && CANONICAL_TO_SPANISH[baseSpeciesName.toLowerCase()]
+          ? CANONICAL_TO_SPANISH[baseSpeciesName.toLowerCase()]
+          : baseSpeciesName.toLowerCase();
+
+      redirect(
+        `/${locale}/pokemon/${localizedBaseName}?variant=${canonicalName.toLowerCase()}`,
+      );
+    }
   }
 
-  // 2. Cargar datos de la especie base
-  let pokemon;
+  // 2. Datos de la ficha y cadena evolutiva, con la especie pedida una vez
+  let pokemon, evolutionChain;
   try {
-    pokemon = await detailPromise;
+    ({ pokemon, evolutionChain } = await getPokemonPageData(canonicalName));
   } catch (error) {
     console.error("Error fetching Pokémon details:", error);
     notFound();
   }
 
-  // Evoluciones y adyacentes, ya en camino desde el principio
-  const [evolutionChain, adjacent] = await Promise.all([
-    evolutionPromise,
-    adjacentPromise ??
-      getAdjacentPokemon(pokemon.id).catch(() => ({ prev: null, next: null })),
-  ]);
+  // Los adyacentes salen del índice local
+  const adjacent = await getAdjacentPokemon(pokemon.id);
 
   return (
     <PokemonDetailView

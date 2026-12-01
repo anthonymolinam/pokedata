@@ -8,7 +8,7 @@ import AbilityLine from "@/components/pokemon-detail/AbilityLine";
 import FormPicker from "@/components/pokemon-detail/FormPicker";
 import { AnimatePresence, motion } from "framer-motion";
 import { Sparkles } from "lucide-react";
-import { PokemonDetail, PokemonVariety } from "@/lib/pokeapi";
+import type { PokemonDetail, PokemonVariety } from "@/lib/pokeapi";
 import { ARTWORK_SIZE, figureStyle, spriteUrl } from "@/lib/artwork";
 import { formatPokemonHeroName, formatVariantLabel } from "@/lib/pokemon-names";
 import { isPokemonType } from "@/constants/typeColors";

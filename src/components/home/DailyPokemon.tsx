@@ -5,7 +5,7 @@ import Link from "next/link";
 import Artwork from "@/components/common/Artwork";
 import Die from "@/components/common/Die";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { formatPokemonDisplayName } from "@/lib/pokeapi";
+import { formatPokemonDisplayName } from "@/lib/pokemon-display-name";
 import { ARTWORK_SIZE, artworkUrl, figureStyle } from "@/lib/artwork";
 import {
   getDailyPokemonFor,
@@ -110,6 +110,8 @@ export default function DailyPokemon({ locale, today: serverToday, dateKey }: Da
               >
                 <Link
                   href={hrefFor(pokemon.name)}
+                  // Sin precarga, como las tarjetas de la rejilla (PokemonCard)
+                  prefetch={false}
                   aria-label={`${hero.viewCard} ${formatPokemonDisplayName(pokemon.name)}`}
                   data-type={pokemon.types[0]}
                   className="group relative flex h-full items-end p-2.5 md:p-4 overflow-hidden rounded-surface [--pill:2.5rem] md:[--pill:3.5rem] bg-field text-ink [container-type:size] focus-visible:outline-ink motion-safe:transition-transform duration-[350ms] ease-[cubic-bezier(.34,1.56,.64,1)] motion-safe:hover:-translate-y-1.5 active:scale-[0.98]"

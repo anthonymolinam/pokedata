@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Artwork from "@/components/common/Artwork";
 import { Search, Loader2, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { formatPokemonDisplayName, PokemonSummary } from "@/lib/pokeapi";
+import type { PokemonSummary } from "@/lib/pokeapi";
+import { formatPokemonDisplayName } from "@/lib/pokemon-display-name";
 import { CANONICAL_TO_SPANISH } from "@/constants/pokemonAliases";
 import { isHeroSearchVisible } from "@/lib/hero-search-visibility";
 

@@ -1,5 +1,13 @@
 import { GENERATIONS } from "@/constants/generations";
 import { artworkUrl } from "@/lib/artwork";
+import { formatPokemonDisplayName } from "@/lib/pokemon-display-name";
+import {
+  MAX_POKEMON,
+  allIndexedPokemon,
+  getIndexedId,
+  getIndexedPokemon,
+  type IndexedPokemon,
+} from "@/lib/pokemon-data";
 import { formatVarietyLabel } from "@/lib/pokemon-names";
 import { buildSearchEntries, rankSearch } from "@/lib/fuzzy-search";
 import {
@@ -65,13 +73,6 @@ interface ApiAbilityResponse {
   }[];
 }
 
-interface ApiListResponse {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: ApiNamedResource[];
-}
-
 interface ApiPokemonSpeciesResponse {
   varieties?: {
     is_default: boolean;
@@ -81,7 +82,7 @@ interface ApiPokemonSpeciesResponse {
 }
 
 interface ApiEvolutionNode {
-  species: { name: string };
+  species: { name: string; url?: string };
   evolution_details?: {
     min_level?: number;
     item?: ApiNamedResource;
@@ -107,10 +108,6 @@ interface ApiEvolutionNode {
 
 interface ApiEvolutionChainResponse {
   chain: ApiEvolutionNode;
-}
-
-interface ApiTypeResponse {
-  pokemon: { pokemon: ApiNamedResource }[];
 }
 
 // --- Application Interfaces ---
@@ -196,10 +193,6 @@ export interface AdjacentPokemon {
   name: string;
   image: string;
   types: string[];
-}
-
-function sumBaseStats(stats: ApiPokemonStat[]): number {
-  return stats.reduce((sum, s) => sum + s.base_stat, 0);
 }
 
 // Lleva el código HTTP para distinguir un Pokémon que no existe (404) de una
@@ -320,45 +313,37 @@ export function getCleanSpeciesSlug(name: string): string {
   return lower;
 }
 
-// 1. Paginated Pokémon list for home grid
+// Tarjeta de un Pokémon del índice local (src/lib/pokemon-data.ts)
+function indexedSummary({ id, name, image, types, total }: IndexedPokemon): PokemonSummary {
+  return { id, name, image, types, total };
+}
+
+// Tarjetas de una lista de ids, en ese orden; las que no están en el índice,
+// con su artwork y los tipos dados
+function summariesFromIndex(ids: number[], fallbackTypes: string[] = []): PokemonSummary[] {
+  return ids.map((id) => {
+    const indexed = getIndexedPokemon(id);
+    return indexed
+      ? indexedSummary(indexed)
+      : { id, name: `pokemon-${id}`, image: artworkUrl(id), types: fallbackTypes };
+  });
+}
+
+// 1. Paginated Pokémon list for home grid (del índice local: sin subrequests)
 export async function getPaginatedPokemonList(
   page: number = 1,
   pageSize: number = 24,
 ) {
-  const MAX_BASE_POKEMON = 1025;
   const offset = (page - 1) * pageSize;
-  const currentLimit = Math.min(
-    pageSize,
-    Math.max(0, MAX_BASE_POKEMON - offset),
-  );
-
-  const data = await pokeFetch<ApiListResponse>(
-    `pokemon?limit=${currentLimit}&offset=${offset}`,
-  );
-
-  const details: PokemonSummary[] = await Promise.all(
-    data.results.map(async (item) => {
-      const pokeData = await pokeFetch<ApiPokemonResponse>(item.url);
-      const canonicalName =
-        pokeData.species?.name || getCleanSpeciesSlug(pokeData.name);
-
-      return {
-        id: pokeData.id,
-        name: canonicalName,
-        image:
-          pokeData.sprites.other?.["official-artwork"]?.front_default ??
-          pokeData.sprites.front_default ??
-          "/placeholder.png",
-        types: pokeData.types.map((t) => t.type.name),
-        total: sumBaseStats(pokeData.stats),
-      };
-    }),
+  const ids = Array.from(
+    { length: Math.min(pageSize, Math.max(0, MAX_POKEMON - offset)) },
+    (_, i) => offset + i + 1,
   );
 
   return {
-    pokemon: details,
-    totalCount: MAX_BASE_POKEMON,
-    totalPages: Math.ceil(MAX_BASE_POKEMON / pageSize),
+    pokemon: summariesFromIndex(ids),
+    totalCount: MAX_POKEMON,
+    totalPages: Math.ceil(MAX_POKEMON / pageSize),
     currentPage: page,
   };
 }
@@ -378,11 +363,19 @@ const DEFAULT_FORM_FALLBACKS: Record<string, string> = {
   "darmanitan-galar": "darmanitan-galar-standard",
 };
 
-export async function getPokemonDetail(
-  nameOrId: string,
-): Promise<PokemonDetail> {
+// El Pokémon y su especie, con el mínimo de peticiones: 2 casi siempre (las
+// dos a la vez) y 4 si el nombre no es el de ninguna forma ("deoxys")
+async function loadPokemonAndSpecies(nameOrId: string): Promise<{
+  data: ApiPokemonResponse;
+  species: ApiPokemonSpeciesResponse | null;
+  speciesIdentifier: string;
+}> {
   const queryName = nameOrId.toLowerCase().trim();
-  const effectiveLookup = DEFAULT_FORM_FALLBACKS[queryName] || queryName;
+  // Una especie del índice va directa a su forma por defecto ("deoxys-normal")
+  const effectiveLookup =
+    getIndexedPokemon(getIndexedId(queryName) ?? 0)?.pokemonName ||
+    DEFAULT_FORM_FALLBACKS[queryName] ||
+    queryName;
 
   // La especie casi siempre se llama como lo buscado: se pide a la vez que el
   // Pokémon en lugar de esperar a saberlo (PokéAPI tarda segundos sin caché)
@@ -399,15 +392,20 @@ export async function getPokemonDetail(
     );
   } catch (error) {
     try {
-      const speciesFallback = await pokeFetch<ApiPokemonSpeciesResponse>(
-        `pokemon-species/${encodeURIComponent(queryName)}`,
-      );
+      // Si es la especie adivinada, ya está pedida
+      const speciesFallback =
+        (queryName === guessedSpecies && (await speciesGuess)) ||
+        (await pokeFetch<ApiPokemonSpeciesResponse>(
+          `pokemon-species/${encodeURIComponent(queryName)}`,
+        ));
       const defaultVariety =
         speciesFallback.varieties?.find((v) => v.is_default) ||
         speciesFallback.varieties?.[0];
 
       if (defaultVariety) {
-        data = await pokeFetch<ApiPokemonResponse>(defaultVariety.pokemon.url);
+        data = await pokeFetch<ApiPokemonResponse>(
+          `pokemon/${encodeURIComponent(defaultVariety.pokemon.name)}`,
+        );
       } else {
         throw error;
       }
@@ -419,25 +417,110 @@ export async function getPokemonDetail(
   const speciesIdentifier =
     data.species?.name || getCleanSpeciesSlug(data.name);
 
+  let species: ApiPokemonSpeciesResponse | null = null;
+  try {
+    species =
+      (speciesIdentifier === guessedSpecies && (await speciesGuess)) ||
+      (await pokeFetch<ApiPokemonSpeciesResponse>(
+        `pokemon-species/${encodeURIComponent(speciesIdentifier)}`,
+      ));
+  } catch (err) {
+    console.error("Error fetching species:", err);
+  }
+
+  return { data, species, speciesIdentifier };
+}
+
+function detailBase(data: ApiPokemonResponse, speciesIdentifier: string) {
+  return {
+    id: data.id,
+    speciesId: data.species ? idFromResourceUrl(data.species.url) : data.id,
+    name: speciesIdentifier,
+    image:
+      data.sprites.other?.["official-artwork"]?.front_default ??
+      data.sprites.front_default ??
+      "/placeholder.png",
+    shinyImage:
+      data.sprites.other?.["official-artwork"]?.front_shiny ??
+      data.sprites.front_shiny ??
+      null,
+    types: data.types.map((t) => t.type.name),
+    height: data.height / 10,
+    weight: data.weight / 10,
+    stats: data.stats.map((s) => ({
+      name: s.stat.name,
+      value: s.base_stat,
+    })),
+  };
+}
+
+// Lo que pinta el comparador (DESIGN.md §4.6): el Pokémon y los nombres de sus
+// formas, sin habilidades ni los datos de cada forma (2 peticiones por lado)
+export interface ComparePokemon extends Omit<PokemonDetail, "abilities" | "varieties"> {
+  varieties: Pick<PokemonVariety, "name" | "label" | "isDefault">[];
+}
+
+export async function getComparePokemon(nameOrId: string): Promise<ComparePokemon> {
+  const { data, species, speciesIdentifier } = await loadPokemonAndSpecies(nameOrId);
+  const varieties =
+    species?.varieties && species.varieties.length > 1
+      ? species.varieties.map((v) => ({
+          name: v.pokemon.name,
+          label: formatVarietyLabel(v.pokemon.name, speciesIdentifier),
+          isDefault: v.is_default,
+        }))
+      : [];
+  return { ...detailBase(data, speciesIdentifier), varieties };
+}
+
+// Ficha completa: el Pokémon, su especie, sus habilidades (cada una una vez) y
+// los datos de cada forma (la que ya se tiene no se vuelve a pedir). Pikachu,
+// el peor caso con 16 formas, son unas 21 peticiones
+export async function getPokemonDetail(
+  nameOrId: string,
+): Promise<PokemonDetail> {
+  return buildPokemonDetail(await loadPokemonAndSpecies(nameOrId));
+}
+
+// Ficha y cadena evolutiva con una sola petición de la especie, que tiene la
+// URL de la cadena: unas 4 + 1 por habilidad + 1 por forma
+export async function getPokemonPageData(nameOrId: string): Promise<{
+  pokemon: PokemonDetail;
+  evolutionChain: EvolutionStage | null;
+}> {
+  const loaded = await loadPokemonAndSpecies(nameOrId);
+  const chainUrl = loaded.species?.evolution_chain?.url;
+  const [pokemon, evolutionChain] = await Promise.all([
+    buildPokemonDetail(loaded),
+    chainUrl ? buildEvolutionChain(chainUrl) : null,
+  ]);
+  return { pokemon, evolutionChain };
+}
+
+async function buildPokemonDetail({
+  data,
+  species,
+  speciesIdentifier,
+}: Awaited<ReturnType<typeof loadPokemonAndSpecies>>): Promise<PokemonDetail> {
+
   const loadAbilities = abilityLoader();
   const abilities = loadAbilities(data.abilities);
 
   let varieties: PokemonVariety[] = [];
   try {
-    const speciesData =
-      (speciesIdentifier === guessedSpecies && (await speciesGuess)) ||
-      (await pokeFetch<ApiPokemonSpeciesResponse>(
-        `pokemon-species/${encodeURIComponent(speciesIdentifier)}`,
-      ));
-
-    if (speciesData.varieties && speciesData.varieties.length > 1) {
+    if (species?.varieties && species.varieties.length > 1) {
       varieties = await Promise.all(
-        speciesData.varieties.map(
+        species.varieties.map(
           async (v: {
             is_default: boolean;
             pokemon: { name: string; url: string };
           }) => {
-            const vData = await pokeFetch<ApiPokemonResponse>(v.pokemon.url);
+            const vData =
+              v.pokemon.name === data.name
+                ? data
+                : await pokeFetch<ApiPokemonResponse>(
+                    `pokemon/${encodeURIComponent(v.pokemon.name)}`,
+                  );
             return {
               name: vData.name,
               label: formatVarietyLabel(vData.name, speciesIdentifier),
@@ -468,43 +551,19 @@ export async function getPokemonDetail(
   }
 
   return {
-    id: data.id,
-    speciesId: data.species ? idFromResourceUrl(data.species.url) : data.id,
-    name: speciesIdentifier,
-    image:
-      data.sprites.other?.["official-artwork"]?.front_default ??
-      data.sprites.front_default ??
-      "/placeholder.png",
-    shinyImage:
-      data.sprites.other?.["official-artwork"]?.front_shiny ??
-      data.sprites.front_shiny ??
-      null,
-    types: data.types.map((t) => t.type.name),
-    height: data.height / 10,
-    weight: data.weight / 10,
-    stats: data.stats.map((s) => ({
-      name: s.stat.name,
-      value: s.base_stat,
-    })),
+    ...detailBase(data, speciesIdentifier),
     abilities: await abilities,
     varieties,
   };
 }
 
 // 3. Recursive evolution tree with English special condition texts
-export async function getEvolutionChain(
-  pokemonNameOrId: string,
+// La cadena: 1 petición; cada etapa sale del índice local
+async function buildEvolutionChain(
+  chainUrl: string,
 ): Promise<EvolutionStage | null> {
   try {
-    const speciesData = await pokeFetch<ApiPokemonSpeciesResponse>(
-      `pokemon-species/${pokemonNameOrId.toLowerCase()}`,
-    );
-
-    if (!speciesData.evolution_chain?.url) return null;
-
-    const evoData = await pokeFetch<ApiEvolutionChainResponse>(
-      speciesData.evolution_chain.url,
-    );
+    const evoData = await pokeFetch<ApiEvolutionChainResponse>(chainUrl);
 
     const formatNode = async (
       node: ApiEvolutionNode,
@@ -517,8 +576,21 @@ export async function getEvolutionChain(
         node.evolves_to.map((child) => formatNode(child)),
       );
 
-      let pData: ApiPokemonResponse | null = null;
-      try {
+      // La forma por defecto de la especie sale del índice local, sin petición;
+      // solo una especie que no esté en él se pide a PokéAPI
+      const indexed = getIndexedPokemon(
+        node.species.url ? idFromResourceUrl(node.species.url) : (getIndexedId(speciesName) ?? 0),
+      );
+      let pData: Pick<ApiPokemonResponse, "id" | "name" | "sprites" | "types"> | null =
+        indexed && indexed.name === speciesName
+          ? {
+              id: indexed.id,
+              name: indexed.pokemonName,
+              sprites: { front_default: indexed.image, front_shiny: null },
+              types: indexed.types.map((name, i) => ({ slot: i + 1, type: { name, url: "" } })),
+            }
+          : null;
+      if (!pData) try {
         pData = await pokeFetch<ApiPokemonResponse>(`pokemon/${lookupName}`);
       } catch {
         try {
@@ -620,16 +692,7 @@ export async function getEvolutionChain(
 export async function getAllPokemonIndex(): Promise<
   { id: number; name: string }[]
 > {
-  const data = await pokeFetch<ApiListResponse>(
-    "pokemon-species?limit=1025",
-    DEFAULT_REVALIDATE * 7,
-  );
-
-  return data.results.map((item) => {
-    const segments = item.url.split("/").filter(Boolean);
-    const id = parseInt(segments[segments.length - 1], 10);
-    return { id, name: item.name };
-  });
+  return allIndexedPokemon().map(({ id, name }) => ({ id, name }));
 }
 
 // 4b. Pokémon whose name (English or Spanish alias) or number matches the
@@ -659,55 +722,14 @@ export async function searchPokemonGlobal(
 ): Promise<{ results: PokemonSummary[]; hasMore: boolean }> {
   const slice = matches.slice(offset, offset + limit);
 
-  const results = await Promise.all(
-    slice.map(async (item) => {
-      const lookup = DEFAULT_FORM_FALLBACKS[item.name] || item.id;
-      const data = await pokeFetch<ApiPokemonResponse>(`pokemon/${lookup}`);
-      const canonicalName =
-        item.name || data.species?.name || getCleanSpeciesSlug(data.name);
-
-      return {
-        id: data.id,
-        name: canonicalName,
-        image:
-          data.sprites.other?.["official-artwork"]?.front_default ??
-          data.sprites.front_default ??
-          "/placeholder.png",
-        types: data.types.map((t) => t.type.name),
-        total: sumBaseStats(data.stats),
-      };
-    }),
+  const results = summariesFromIndex(slice.map((item) => item.id)).map(
+    (summary, i) => ({ ...summary, name: slice[i].name || summary.name }),
   );
 
   return {
     results,
     hasMore: offset + limit < matches.length,
   };
-}
-
-// 6. Summary details for a specific variant
-export async function getPokemonVariantSummary(nameOrId: string): Promise<{
-  id: number;
-  name: string;
-  image: string;
-  types: string[];
-} | null> {
-  try {
-    const data = await pokeFetch<ApiPokemonResponse>(
-      `pokemon/${nameOrId.toLowerCase()}`,
-    );
-    return {
-      id: data.id,
-      name: data.name,
-      image:
-        data.sprites.other?.["official-artwork"]?.front_default ??
-        data.sprites.front_default ??
-        "/placeholder.png",
-      types: data.types.map((t) => t.type.name),
-    };
-  } catch {
-    return null;
-  }
 }
 
 // 6b. Datos de un miembro del equipo (DESIGN.md §4.9), sin traducir: los nombres
@@ -742,7 +764,13 @@ export async function getTeamMemberSource(
   let data: ApiPokemonResponse;
   try {
     data = await pokeFetch<ApiPokemonResponse>(
-      `pokemon/${encodeURIComponent(DEFAULT_FORM_FALLBACKS[query] || query)}`,
+      // Una especie del índice va directa a su forma por defecto ("deoxys-normal"):
+      // 2 peticiones por miembro, no 4
+      `pokemon/${encodeURIComponent(
+        getIndexedPokemon(getIndexedId(query) ?? 0)?.pokemonName ??
+          DEFAULT_FORM_FALLBACKS[query] ??
+          query,
+      )}`,
     );
   } catch (err) {
     if (!notFound(err)) throw err;
@@ -798,151 +826,23 @@ export async function getAdjacentPokemon(currentId: number): Promise<{
   prev: AdjacentPokemon | null;
   next: AdjacentPokemon | null;
 }> {
-  const MAX_POKEMON = 1025;
-  const prevId = currentId > 1 ? currentId - 1 : null;
-  const nextId = currentId < MAX_POKEMON ? currentId + 1 : null;
-
-  const fetchSummary = async (
-    id: number | null,
-  ): Promise<AdjacentPokemon | null> => {
-    if (!id) return null;
-    try {
-      const data = await pokeFetch<ApiPokemonResponse>(
-        `pokemon/${id}`,
-        DEFAULT_REVALIDATE * 7,
-      );
-      return {
-        id: data.id,
-        name: data.species?.name || getCleanSpeciesSlug(data.name),
-        image:
-          data.sprites.other?.["official-artwork"]?.front_default ??
-          data.sprites.front_default ??
-          "/placeholder.png",
-        types: data.types.map((t) => t.type.name),
-      };
-    } catch {
-      return null;
-    }
+  // Del índice local: sin peticiones
+  const summary = (id: number): AdjacentPokemon | null => {
+    const indexed = getIndexedPokemon(id);
+    return indexed
+      ? { id, name: indexed.name, image: indexed.image, types: indexed.types }
+      : null;
   };
 
-  const [prev, next] = await Promise.all([
-    fetchSummary(prevId),
-    fetchSummary(nextId),
-  ]);
-
-  return { prev, next };
+  return {
+    prev: currentId > 1 ? summary(currentId - 1) : null,
+    next: currentId < MAX_POKEMON ? summary(currentId + 1) : null,
+  };
 }
 
-// 8. Paginated Pokémon list by Type
-export async function getPokemonListByType(
-  typeName: string,
-  page: number,
-  pageSize: number,
-) {
-  try {
-    const data = await pokeFetch<ApiTypeResponse>(
-      `type/${typeName.toLowerCase()}`,
-      DEFAULT_REVALIDATE * 7,
-    );
-
-    const allOfThisType = data.pokemon
-      .map((p: { pokemon: { name: string; url: string } }) => {
-        const parts = p.pokemon.url.split("/").filter(Boolean);
-        const id = parseInt(parts[parts.length - 1], 10);
-        return { name: p.pokemon.name, id };
-      })
-      .filter((p: { id: number }) => p.id <= 1025);
-
-    const totalCount = allOfThisType.length;
-    const totalPages = Math.ceil(totalCount / pageSize);
-    const offset = (page - 1) * pageSize;
-    const slice = allOfThisType.slice(offset, offset + pageSize);
-
-    const pokemon = await Promise.all(
-      slice.map(async (item: { id: number; name: string }) => {
-        try {
-          const pData = await pokeFetch<ApiPokemonResponse>(
-            `pokemon/${item.id}`,
-          );
-          return {
-            id: pData.id,
-            name: pData.species?.name || getCleanSpeciesSlug(pData.name),
-            image:
-              pData.sprites.other?.["official-artwork"]?.front_default ??
-              pData.sprites.front_default ??
-              "/placeholder.png",
-            types: pData.types.map((t) => t.type.name),
-            total: sumBaseStats(pData.stats),
-          };
-        } catch {
-          return {
-            id: item.id,
-            name: item.name,
-            image: artworkUrl(item.id),
-            types: [typeName.toLowerCase()],
-          };
-        }
-      }),
-    );
-
-    return { pokemon, totalPages, totalCount };
-  } catch (error) {
-    console.error("Error loading Pokémon by type:", error);
-    return { pokemon: [], totalPages: 1, totalCount: 0 };
-  }
-}
-
-// 9. Paginated Pokémon list by Generation
-export async function getPokemonListByGen(
-  genId: number,
-  page: number,
-  pageSize: number,
-) {
-  const genConfig = GENERATIONS.find((g) => g.id === genId);
-  if (!genConfig) {
-    return { pokemon: [], totalPages: 1, totalCount: 0 };
-  }
-
-  const genTotal = genConfig.endId - genConfig.startId + 1;
-  const totalPages = Math.ceil(genTotal / pageSize);
-  const validPage = Math.min(Math.max(1, page), totalPages);
-
-  const genBaseOffset = genConfig.startId - 1;
-  const pageOffset = (validPage - 1) * pageSize;
-  const currentOffset = genBaseOffset + pageOffset;
-
-  const remainingInGen = genConfig.endId - (genConfig.startId + pageOffset) + 1;
-  const currentLimit = Math.min(pageSize, Math.max(0, remainingInGen));
-
-  try {
-    const data = await pokeFetch<ApiListResponse>(
-      `pokemon?offset=${currentOffset}&limit=${currentLimit}`,
-    );
-
-    const pokemon: PokemonSummary[] = await Promise.all(
-      data.results.map(async (item) => {
-        const pokeData = await pokeFetch<ApiPokemonResponse>(item.url);
-        return {
-          id: pokeData.id,
-          name: pokeData.species?.name || getCleanSpeciesSlug(pokeData.name),
-          image:
-            pokeData.sprites.other?.["official-artwork"]?.front_default ??
-            pokeData.sprites.front_default ??
-            "/placeholder.png",
-          types: pokeData.types.map((t) => t.type.name),
-          total: sumBaseStats(pokeData.stats),
-        };
-      }),
-    );
-
-    return { pokemon, totalPages, totalCount: genTotal };
-  } catch (error) {
-    console.error("Error loading Pokémon by generation:", error);
-    return { pokemon: [], totalPages: 1, totalCount: 0 };
-  }
-}
-
-// 10. Ids that match the filters (Types + Generation), sorted
+// 10. Ids that match the filters (Types + Generation), sorted. Del índice
+// local: los tipos de la forma por defecto, los mismos que lista /type/ de
+// PokéAPI para los ids hasta 1025
 export async function getFilteredPokemonIds({
   types = [],
   genId = null,
@@ -950,182 +850,28 @@ export async function getFilteredPokemonIds({
   types?: string[];
   genId?: number | null;
 }): Promise<number[]> {
-  let candidateIds: number[] = [];
+  const wanted = types.map((t) => t.toLowerCase());
+  const genConfig = genId ? GENERATIONS.find((g) => g.id === genId) : null;
+  if (wanted.length === 0 && !genConfig) return [];
 
-  if (types.length > 0) {
-    const typeLists = await Promise.all(
-      types.map(async (t) => {
-        try {
-          const data = await pokeFetch<ApiTypeResponse>(
-            `type/${t.toLowerCase()}`,
-            DEFAULT_REVALIDATE * 7,
-          );
-          const ids = data.pokemon
-            .map((p: { pokemon: { url: string } }) => {
-              const parts = p.pokemon.url.split("/").filter(Boolean);
-              return parseInt(parts[parts.length - 1], 10);
-            })
-            .filter((id: number) => id <= 1025);
-          return new Set<number>(ids);
-        } catch {
-          return new Set<number>();
-        }
-      }),
-    );
-
-    const firstSet = typeLists[0];
-    candidateIds = Array.from(firstSet).filter((id) =>
-      typeLists.every((set) => set.has(id)),
-    );
-  } else if (genId) {
-    const genConfig = GENERATIONS.find((g) => g.id === genId);
-    if (genConfig) {
-      for (let i = genConfig.startId; i <= genConfig.endId; i++) {
-        candidateIds.push(i);
-      }
-    }
-  }
-
-  if (genId && types.length > 0) {
-    const genConfig = GENERATIONS.find((g) => g.id === genId);
-    if (genConfig) {
-      candidateIds = candidateIds.filter(
-        (id) => id >= genConfig.startId && id <= genConfig.endId,
-      );
-    }
-  }
-
-  candidateIds.sort((a, b) => a - b);
-
-  return candidateIds;
+  return allIndexedPokemon()
+    .filter(
+      (p) =>
+        wanted.every((t) => p.types.includes(t)) &&
+        (!genConfig || (p.id >= genConfig.startId && p.id <= genConfig.endId)),
+    )
+    .map((p) => p.id);
 }
 
-// 10b. Summaries for a list of ids, in that order. If one fails, it keeps its
-// artwork and falls back to the given types
+// 10b. Summaries for a list of ids, in that order. Las que no están en el
+// índice conservan su artwork y toman los tipos dados
 export async function getPokemonSummariesByIds(
   ids: number[],
   fallbackTypes: string[] = [],
 ): Promise<PokemonSummary[]> {
-  return Promise.all(
-    ids.map(async (id) => {
-      try {
-        const pData = await pokeFetch<ApiPokemonResponse>(`pokemon/${id}`);
-        return {
-          id: pData.id,
-          name: pData.species?.name || getCleanSpeciesSlug(pData.name),
-          image:
-            pData.sprites.other?.["official-artwork"]?.front_default ??
-            pData.sprites.front_default ??
-            "/placeholder.png",
-          types: pData.types.map((t) => t.type.name),
-          total: sumBaseStats(pData.stats),
-        };
-      } catch {
-        return {
-          id,
-          name: `pokemon-${id}`,
-          image: artworkUrl(id),
-          types: fallbackTypes,
-        };
-      }
-    }),
-  );
+  return summariesFromIndex(ids, fallbackTypes);
 }
 
-// 11. Filtered query (Types + Generation) with pagination
-export async function getFilteredPokemonList({
-  types = [],
-  genId = null,
-  page = 1,
-  pageSize = 24,
-}: {
-  types?: string[];
-  genId?: number | null;
-  page?: number;
-  pageSize?: number;
-}) {
-  try {
-    const candidateIds = await getFilteredPokemonIds({ types, genId });
-
-    const totalCount = candidateIds.length;
-    const totalPages = Math.ceil(totalCount / pageSize) || 1;
-    const validPage = Math.min(Math.max(1, page), totalPages);
-    const offset = (validPage - 1) * pageSize;
-    const paginatedIds = candidateIds.slice(offset, offset + pageSize);
-
-    const pokemon = await getPokemonSummariesByIds(paginatedIds, types);
-
-    return { pokemon, totalPages, totalCount };
-  } catch (error) {
-    console.error("Error in getFilteredPokemonList:", error);
-    return { pokemon: [], totalPages: 1, totalCount: 0 };
-  }
-}
-
-// 12. Canonical Pokémon name formatting
-const POKEMON_NAME_MAP: Record<string, string> = {
-  "ho-oh": "Ho-Oh",
-  "jangmo-o": "Jangmo-o",
-  "hakamo-o": "Hakamo-o",
-  "kommo-o": "Kommo-o",
-  "porygon-z": "Porygon-Z",
-  "wo-chien": "Wo-Chien",
-  "chien-pao": "Chien-Pao",
-  "ting-lu": "Ting-Lu",
-  "chi-yu": "Chi-Yu",
-  "mr-mime": "Mr. Mime",
-  "mime-jr": "Mime Jr.",
-  "mr-rime": "Mr. Rime",
-  "type-null": "Type: Null",
-  "tapu-koko": "Tapu Koko",
-  "tapu-lele": "Tapu Lele",
-  "tapu-bulu": "Tapu Bulu",
-  "tapu-fini": "Tapu Fini",
-  "great-tusk": "Great Tusk",
-  "scream-tail": "Scream Tail",
-  "brute-bonnet": "Brute Bonnet",
-  "flutter-mane": "Flutter Mane",
-  "slither-wing": "Slither Wing",
-  "sandy-shocks": "Sandy Shocks",
-  "iron-treads": "Iron Treads",
-  "iron-bundle": "Iron Bundle",
-  "iron-hands": "Iron Hands",
-  "iron-jugulis": "Iron Jugulis",
-  "iron-moth": "Iron Moth",
-  "iron-thorns": "Iron Thorns",
-  "roaring-moon": "Roaring Moon",
-  "iron-valiant": "Iron Valiant",
-  "walking-wake": "Walking Wake",
-  "iron-leaves": "Iron Leaves",
-  "gouging-fire": "Gouging Fire",
-  "raging-bolt": "Raging Bolt",
-  "iron-boulder": "Iron Boulder",
-  "iron-crown": "Iron Crown",
-};
-
-export function formatPokemonDisplayName(name: string): string {
-  if (!name) return "";
-  const lower = name.toLowerCase();
-
-  if (POKEMON_NAME_MAP[lower]) {
-    return POKEMON_NAME_MAP[lower];
-  }
-
-  const REGIONAL_SUFFIXES = ["-alola", "-galar", "-hisui", "-paldea"];
-  for (const suffix of REGIONAL_SUFFIXES) {
-    if (lower.endsWith(suffix)) {
-      const base = lower.slice(0, -suffix.length);
-      const regionName = suffix.replace("-", "");
-      const formattedBase =
-        POKEMON_NAME_MAP[base] || formatPokemonDisplayName(base);
-      const regionCap =
-        regionName.charAt(0).toUpperCase() + regionName.slice(1);
-      return `${formattedBase} (${regionCap})`;
-    }
-  }
-
-  return name
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
+// 12. Canonical Pokémon name formatting (en su propio módulo, que importan
+// los componentes del navegador sin arrastrar el índice local)
+export { formatPokemonDisplayName };
